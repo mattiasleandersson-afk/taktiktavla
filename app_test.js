@@ -2508,7 +2508,11 @@ function setupFullscreenPortraitToolbar(){
   syncFullscreenToolButtons();
 }
 function enterFullscreenPortrait(){document.body.classList.add("fullscreen-portrait");setupFullscreenPortraitToolbar();syncFullscreenToolButtons();updateFsPortraitNav();}
-function exitFullscreenPortrait(){document.body.classList.remove("fullscreen-portrait");document.body.classList.remove("tt523-fs-rotated-desktop");syncDesktopFullscreenRotateV523();}
+function exitFullscreenPortrait(){
+  document.body.classList.remove("fullscreen-portrait","tt523-fs-rotated-desktop","tt758-object-fullscreen","tt764-taktik-object-fullscreen");
+  syncDesktopFullscreenRotateV523();
+  window.tt248AlwaysOpenRitaRowNoToggle?.();
+}
 function updateFsPortraitNav(){var label=document.getElementById("fs-step-label");var prev=document.getElementById("fs-prev-btn");var next=document.getElementById("fs-next-btn");var first=document.getElementById("fs-first-btn");if(!label)return;if(playback){var cur=playback.stepIndex,total=playback.tk.steps.length-1;label.textContent=(cur===0?"Start":cur+"/"+total);prev.disabled=cur<=0;next.disabled=cur>=total;first.disabled=cur===0;prev.classList.toggle("active",cur>0);next.classList.toggle("active",cur<total);}else{label.textContent="-";prev.disabled=true;next.disabled=true;first.disabled=true;}}
 
 /* === v523: desktop-only fullscreen rotation guard === */
