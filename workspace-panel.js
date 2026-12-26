@@ -315,9 +315,165 @@
     setVar('--tt-editor-rotation',rotated?'-90deg':'0deg');
     return true;
   }
+  let mobileFilm, mobileFilmTab = '', mobileFilmContext = null, mobileFilmStep = null;
+  const mobileFilmHomes = new Map();
+  function mobileFilmLayout() {
+    const film = typeof editingTaktikIdx === 'number' ? taktikFilmer[editingTaktikIdx] : null;
+    const active = matchMedia('(pointer:coarse)').matches &&
+      (innerWidth < 700 || (innerWidth < 950 && innerHeight < 500)) &&
+      document.querySelector('.tab.on')?.dataset.panel === 'taktik' &&
+      typeof isEditingTaktik !== 'undefined' && isEditingTaktik && film?.steps?.length &&
+      !document.body.classList.contains('tt-v82-taktik-library') &&
+      !document.body.classList.contains('fullscreen-portrait');
+    document.body.classList.toggle('tt-mobile-film-editor', !!active);
+    if (!active) {
+      if (mobileFilm) mobileFilm.hidden = true;
+      for (const [id, home] of mobileFilmHomes) {
+        const element = byId(id);
+        if (element && home.parentNode && element.parentNode !== home.parentNode) home.after(element);
+      }
+      if (mobileFilmContext) {
+        document.body.classList.remove('tt642-layer-panel-mobile-open');
+        window.__tt821WantedIpadLayerOpen = false;
+      }
+      document.body.classList.remove('tt-mobile-film-wide');
+      mobileFilmContext = null;
+      return false;
+    }
+    fullscreenLayout();
+    boardFullscreenLayout();
+    lineupLayout();
+    editorDrawingLayout();
+    if (!mobileFilm) {
+      mobileFilm = document.createElement('section');
+      mobileFilm.id = 'tt-mobile-film';
+      mobileFilm.innerHTML = `<header id="tt-mobile-film-header"><strong id="tt-mobile-film-title"></strong>
+        <button type="button" data-source="btn-taktikbar-save">Spara</button>
+        <button type="button" data-source="btn-stop-play">Avsluta</button></header>
+        <section id="tt-mobile-film-transport" aria-label="Aktuellt filmsteg">
+          <div id="tt-mobile-film-current"><span id="tt-mobile-film-counter"></span><div id="tt-mobile-film-name"></div><div id="tt-mobile-film-add"></div></div>
+          <div id="tt-mobile-film-playback"><button type="button" data-source="btn-prev" aria-label="Föregående steg">◀</button>
+          <button type="button" data-source="btn-play-all">Spela</button><button type="button" data-source="btn-next" aria-label="Nästa steg">▶</button>
+          <button type="button" data-source="fs-enter-btn" aria-label="Öppna helskärm">⛶</button></div>
+        </section>
+        <section id="tt-mobile-film-panel" aria-label="Filmredigering">
+          <div id="tt-mobile-film-steps"></div>
+          <div id="tt-mobile-film-tools"><div id="tt-mobile-film-tool-buttons"></div></div>
+          <div id="tt-mobile-film-objects"></div><div id="tt-mobile-film-layers"></div>
+          <div id="tt-mobile-film-extra"><label>Paus mellan steg <span id="tt-mobile-film-pause"></span></label>
+          <label>Uppspelningsfart <span id="tt-mobile-film-speed"></span></label>
+          <label>Upprepa filmen <span id="tt-mobile-film-loop"></span></label>
+          <button type="button" data-source="btn-export-step-formation">Spara steget som taktiktavla</button></div>
+        </section>
+        <nav id="tt-mobile-film-nav" aria-label="Filmverktyg" role="tablist">
+          <button type="button" role="tab" data-film-tab="steps" aria-controls="tt-mobile-film-steps">Steg</button>
+          <button type="button" role="tab" data-film-tab="tools" aria-controls="tt-mobile-film-tools">Ritverktyg</button>
+          <button type="button" role="tab" data-film-tab="objects" aria-controls="tt-mobile-film-objects">Objekt</button>
+          <button type="button" role="tab" data-film-tab="layers" aria-controls="tt-mobile-film-layers">Lager</button>
+        </nav>`;
+      const tools = [['move','Flytta'],['arrow','Pil'],['freehand','Frihand'],['zone','Yta'],['text','Text'],['movement','Rörelse'],['undo','Ångra'],['clear-drawings','Rensa'],['reset-start','Återställ']];
+      for (const [key,label] of tools) {
+        const button = document.createElement('button');
+        button.type = 'button';button.textContent = label;button.dataset.filmTool = key;
+        if (key !== 'move') button.dataset.source = 'btn-tb-' + key;
+        mobileFilm.querySelector('#tt-mobile-film-tool-buttons').appendChild(button);
+      }
+      mobileFilm.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if (button.dataset.filmTab) {
+          mobileFilmTab = mobileFilmTab === button.dataset.filmTab ? '' : button.dataset.filmTab;
+          layout();return;
+        }
+        if (button.dataset.filmTool === 'move') setMode('move');
+        if (button.dataset.source) byId(button.dataset.source)?.click();
+        requestAnimationFrame(layout);
+      });
+      mobileFilm.addEventListener('input', event => {
+        if (event.target.id !== 'edit-step-name-inp') return;
+        const film = taktikFilmer[editingTaktikIdx];
+        if (!film?.steps[editingStepIdx] || tt76IsReadOnly(film) || tt76IsPresentation()) return;
+        film.steps[editingStepIdx].label = event.target.value.trim() || (editingStepIdx ? 'Steg ' + editingStepIdx : 'Startläge');
+        tt76MarkDirty();
+      }, true);
+      document.body.appendChild(mobileFilm);
+    }
+    if (mobileFilmContext !== film) { mobileFilmContext = film;mobileFilmTab = '';mobileFilmStep = null; }
+    mobileFilm.hidden = false;nav.hidden = true;
+    document.body.classList.remove('tt-workspace','tt-workspace-film','tt-workspace-collapsed');
+    function place(id, target) {
+      const element = byId(id), host = byId(target);
+      if (!element || !host) return;
+      if (!mobileFilmHomes.has(id)) { const home = document.createComment('Film control home');element.before(home);mobileFilmHomes.set(id,home); }
+      if (element.parentNode !== host) host.appendChild(element);
+    }
+    place('edit-taktik-ui','tt-mobile-film-steps');
+    place('edit-step-name-inp','tt-mobile-film-name');
+    place('btn-edit-add-step','tt-mobile-film-add');
+    place('tt834-tf-touch-options','tt-mobile-film-tools');
+    place('tt-objects-menu','tt-mobile-film-objects');
+    place('tt616-layer-panel','tt-mobile-film-layers');
+    place('play-all-pause','tt-mobile-film-pause');
+    place('play-speed','tt-mobile-film-speed');
+    place('play-loop','tt-mobile-film-loop');
+    const title = byId('tt-mobile-film-title'), counter = byId('tt-mobile-film-counter');
+    if (title.textContent !== film.name) title.textContent = film.name;
+    const count = (editingStepIdx === 0 ? 'Start' : editingStepIdx) + '/' + (film.steps.length - 1);
+    if (counter.textContent !== count) counter.textContent = count;
+    const stepName = byId('edit-step-name-inp');
+    stepName?.setAttribute('aria-label','Stegnamn');
+    if (mobileFilmStep !== editingStepIdx || document.activeElement !== stepName) {
+      mobileFilmStep = editingStepIdx;
+      if (stepName) stepName.value = film.steps[editingStepIdx]?.label || (editingStepIdx ? 'Steg ' + editingStepIdx : 'Startläge');
+    }
+    const currentMode = typeof mode === 'string' ? mode : 'move';
+    document.body.dataset.mobileFilmMode = currentMode;
+    document.body.dataset.mobileFilmTab = mobileFilmTab;
+    for (const button of mobileFilm.querySelectorAll('[data-film-tab]')) button.setAttribute('aria-selected',String(button.dataset.filmTab === mobileFilmTab));
+    for (const button of mobileFilm.querySelectorAll('[data-film-tool]')) button.setAttribute('aria-pressed',String(button.dataset.filmTool === currentMode));
+    for (const button of mobileFilm.querySelectorAll('[data-source]')) button.disabled = !!byId(button.dataset.source)?.disabled;
+    const playButton = mobileFilm.querySelector('[data-source=btn-play-all]');
+    const playLabel = byId('btn-play-all')?.getAttribute('aria-label') || '';
+    const playText = playLabel.includes('Stoppa') ? 'Stoppa' : 'Spela';
+    if (playButton.textContent !== playText) playButton.textContent = playText;
+    for (const key of ['steps','tools','objects','layers']) byId('tt-mobile-film-' + key).hidden = mobileFilmTab !== key;
+    byId('tt-mobile-film-extra').hidden = mobileFilmTab !== 'steps';
+    byId('tt-mobile-film-panel').hidden = !mobileFilmTab;
+    const objects = byId('tt-objects-menu');
+    if (objects) { objects.open = mobileFilmTab === 'objects';objects.classList.remove('docked'); }
+    document.body.classList.toggle('tt642-layer-panel-mobile-open',mobileFilmTab === 'layers');
+    window.__tt821WantedIpadLayerOpen = mobileFilmTab === 'layers';
+    const layers = byId('tt616-layer-panel')?.querySelector('details');
+    if (layers && mobileFilmTab === 'layers') layers.open = true;
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop || 0, height = viewport?.height || innerHeight;
+    const safe = getComputedStyle(document.body);
+    const safeTop = parseFloat(safe.getPropertyValue('--tt-safe-top')) || 0;
+    const safeBottom = parseFloat(safe.getPropertyValue('--tt-safe-bottom')) || 0;
+    const wide = innerWidth > innerHeight;
+    document.body.classList.toggle('tt-mobile-film-wide',wide);
+    const panelHeight = mobileFilmTab && !wide ? Math.min(230,Math.round(height * .32)) : 0;
+    const panelWidth = mobileFilmTab && wide ? Math.min(320,Math.round(innerWidth * .4)) : 0;
+    setVar('--tt-mobile-film-side',panelWidth ? (panelWidth + 12) + 'px' : '0px');
+    setVar('--tt-mobile-film-panel-width',panelWidth + 'px');
+    setVar('--tt-mobile-film-top', (top + safeTop + 8) + 'px');
+    setVar('--tt-mobile-film-bottom', (Math.max(0,innerHeight-top-height) + safeBottom + 8) + 'px');
+    setVar('--tt-mobile-film-panel-height', panelHeight + 'px');
+    const pitchBounds = byId('pitch-wrapper').getBoundingClientRect();
+    const pitchHeight = Math.max(1,pitchBounds.height);
+    const pitchWidth = Math.max(1,pitchBounds.width);
+    const rotated = document.body.classList.contains('landscape');
+    const ratio = byId('pitch-svg').viewBox.baseVal.height / byId('pitch-svg').viewBox.baseVal.width;
+    const size = Math.max(1,(rotated?Math.min(pitchHeight,pitchWidth/ratio):Math.min(pitchWidth,pitchHeight/ratio))-2);
+    setVar('--tt-mobile-film-svg-width',size + 'px');
+    setVar('--tt-mobile-film-svg-height',(size*ratio) + 'px');
+    setVar('--tt-mobile-film-rotation',rotated?'-90deg':'0deg');
+    return true;
+  }
   function layout() {
     try {
     if (!nav) return false;
+    if (mobileFilmLayout()) return true;
     fullscreenLayout();
     boardFullscreenLayout();
     lineupLayout();
@@ -393,7 +549,7 @@
       }
     }, true);
     // App fullscreen is a body class, not necessarily browser fullscreen.
-    const viewState=()=>['fullscreen-portrait','landscape','tt523-fs-rotated-desktop'].map(c=>document.body.classList.contains(c)).join(':');
+    const viewState=()=>['fullscreen-portrait','landscape','tt523-fs-rotated-desktop','tt688-taktikfilm-editor-active','tt-v82-taktik-library'].map(c=>document.body.classList.contains(c)).join(':');
     let wasFullscreen = viewState();
     new MutationObserver(() => {
       const next = viewState();

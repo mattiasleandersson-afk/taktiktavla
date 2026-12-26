@@ -10716,7 +10716,8 @@ function tt76IsPresentation(){
   // The iPad film editor also uses landscape layout; orientation alone must
   // not disable its editing tools. Fullscreen still remains presentation.
   if(typeof isEditingTaktik!=="undefined" && isEditingTaktik &&
-     document.body.classList.contains("tt823-ipad-taktikfilm-edit-touch"))return false;
+     (document.body.classList.contains("tt823-ipad-taktikfilm-edit-touch") ||
+      document.body.classList.contains("tt-mobile-film-editor")))return false;
   return document.body.classList.contains("landscape");
 }
 
