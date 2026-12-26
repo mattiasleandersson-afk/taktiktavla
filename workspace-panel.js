@@ -32,6 +32,7 @@
   let editorRotated = false, editorRotateButton;
   let editorDraw = true, editorDrawButton, editorFiles = true, boardContext = '';
   let boardPanel, boardControls, boardActive = false, boardDraw = false, boardObjects = false, boardLayers = false;
+  let boardRotationFlipped = false;
   const panelHomes = new Map(), boardButtons = {};
   function boardFullscreenLayout() {
     const fullscreen = document.body.classList.contains('fullscreen-portrait');
@@ -40,7 +41,7 @@
     const active = panel === 'saves' || quick;
     document.body.classList.toggle('tt-quick-editor', quick);
     const nextContext = active ? (fullscreen ? 'fullscreen' : quick ? 'quick' : 'editor') : '';
-    if(nextContext!==boardContext){boardObjects=false;boardLayers=false;boardDraw=false;editorFiles=true;boardContext=nextContext;}
+    if(nextContext!==boardContext){boardObjects=false;boardLayers=false;boardDraw=false;boardRotationFlipped=false;editorFiles=true;boardContext=nextContext;}
     document.body.classList.toggle('tt-board-editor',active&&!fullscreen);
     if (active !== boardActive) { boardDraw = false; boardObjects = false; boardLayers = false; }
     const leaving = boardActive && !active;
@@ -64,6 +65,15 @@
         boardControls.appendChild(b);
         b.addEventListener('click', toggleBoardSection);
       }
+      const rotateButton = document.createElement('button');
+      rotateButton.id = 'tt-board-rotate';rotateButton.type = 'button';rotateButton.textContent = '⇄';
+      rotateButton.setAttribute('aria-controls','pitch-svg');
+      rotateButton.addEventListener('click',()=>{
+        boardRotationFlipped = !boardRotationFlipped;
+        layout();
+        if(typeof render === 'function')render();
+      });
+      boardControls.appendChild(rotateButton);
       boardPanel.addEventListener('click',toggleBoardSection);
     }
     function toggleBoardSection(event) {
@@ -90,7 +100,7 @@
     }else if(exitButton?.dataset.originalText){exitButton.textContent=exitButton.dataset.originalText;exitButton.removeAttribute('aria-label');exitButton.removeAttribute('title');}
     for(const [key,id,expanded] of [['objects','tt-objects-menu',boardObjects],['layers','tt616-layer-panel',boardLayers]]) {
       const button=boardButtons[key];
-      if(button.parentNode!==boardControls)boardControls.appendChild(button);
+      if(button.parentNode!==boardControls)boardControls.insertBefore(button,byId('tt-board-rotate'));
       if(button) {button.hidden=!active;button.setAttribute('aria-expanded',String(active&&expanded));}
       const section=boardPanel.querySelector(`[data-part="${key}"]`);
       section.classList.toggle('expanded',expanded);
@@ -137,7 +147,12 @@
     setVar('--tt-board-top',top+'px');
     const bottom=parseFloat(document.body.style.getPropertyValue('--tt-board-bottom'))||16;
     const height=Math.max(100,innerHeight-top-bottom-(below?reserve:0));
-    const rotated=document.body.classList.contains('landscape')||document.body.classList.contains('tt523-fs-rotated-desktop');
+    const autoRotated=document.body.classList.contains('landscape')||document.body.classList.contains('tt523-fs-rotated-desktop');
+    const rotated=autoRotated!==boardRotationFlipped;
+    const rotateButton=byId('tt-board-rotate');
+    rotateButton.title=rotated?'Ställ planen upp':'Lägg planen ner';
+    rotateButton.setAttribute('aria-label',rotateButton.title);
+    rotateButton.setAttribute('aria-pressed',String(rotated));
     const svgWidth=(rotated?Math.min(height,width*2/3):Math.min(width,height*2/3))-(touch?2:4);
     setVar('--tt-board-reserve',reserve+'px');setVar('--tt-board-svg-width',svgWidth+'px');
     setVar('--tt-board-rotation',rotated?(document.body.classList.contains('landscape')?'-90deg':'90deg'):'0deg');
