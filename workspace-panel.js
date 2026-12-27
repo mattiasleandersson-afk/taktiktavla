@@ -374,7 +374,12 @@
       const tools = [['move','Flytta'],['arrow','Pil'],['freehand','Frihand'],['zone','Yta'],['text','Text'],['movement','Rörelse'],['undo','Ångra'],['clear-drawings','Rensa'],['reset-start','Återställ']];
       for (const [key,label] of tools) {
         const button = document.createElement('button');
-        button.type = 'button';button.textContent = label;button.dataset.filmTool = key;
+        button.type = 'button';button.dataset.filmTool = key;
+        button.title = label;button.setAttribute('aria-label',label);
+        const iconKey = key === 'clear-drawings' ? 'clear' : key === 'reset-start' ? 'reset' : key;
+        const icon = byId('tt-tool-' + iconKey)?.querySelector('svg');
+        if (icon) button.appendChild(icon.cloneNode(true));
+        else button.textContent = label;
         if (key !== 'move') button.dataset.source = 'btn-tb-' + key;
         mobileFilm.querySelector('#tt-mobile-film-tool-buttons').appendChild(button);
       }
@@ -452,7 +457,10 @@
     const safeBottom = parseFloat(safe.getPropertyValue('--tt-safe-bottom')) || 0;
     const wide = innerWidth > innerHeight;
     document.body.classList.toggle('tt-mobile-film-wide',wide);
-    const panelHeight = mobileFilmTab && !wide ? Math.min(230,Math.round(height * .32)) : 0;
+    const panelLimit = Math.min(230,Math.round(height * .32));
+    const compactTools = mobileFilmTab === 'tools' && !['arrow','freehand','zone'].includes(currentMode);
+    const contentHeight = compactTools ? byId('tt-mobile-film-tool-buttons').scrollHeight + 20 : panelLimit;
+    const panelHeight = mobileFilmTab && !wide ? Math.min(panelLimit,contentHeight) : 0;
     const panelWidth = mobileFilmTab && wide ? Math.min(320,Math.round(innerWidth * .4)) : 0;
     setVar('--tt-mobile-film-side',panelWidth ? (panelWidth + 12) + 'px' : '0px');
     setVar('--tt-mobile-film-panel-width',panelWidth + 'px');
